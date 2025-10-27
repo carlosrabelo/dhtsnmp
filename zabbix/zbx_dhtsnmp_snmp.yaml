@@ -1,0 +1,197 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: afef18e683314c868bc2d36358abe04e
+      name: 'Templates/IoT'
+  templates:
+    - uuid: d3c64835154d4aaf9ae9b5cbd292afd8
+      template: 'dhtsnmp SNMP'
+      name: 'dhtsnmp SNMP'
+      description: |
+        SNMPv2c template for dhtsnmp firmware (Zabbix 7.4).
+
+        Works with ESP-01 and NodeMCU ESP8266 builds (same OIDs).
+        OIDs under enterprise 99999 (private placeholder).
+        Attach to a host with an SNMP interface (port 161, SNMPv2c).
+        Community must match SNMP_COMMUNITY in the device .env.
+      groups:
+        - name: 'Templates/IoT'
+      items:
+        - uuid: 80f62d10fc774e519dffebfda3fb36c7
+          name: 'Temperature'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.99999.1.1.0]'
+          key: dhtsnmp.temperature
+          delay: 1m
+          history: 90d
+          trends: 365d
+          value_type: FLOAT
+          units: '°C'
+          description: 'DHT11 temperature in Celsius (integer from device).'
+          tags:
+            - tag: component
+              value: sensor
+            - tag: metric
+              value: temperature
+          triggers:
+            - uuid: 6b56352a4373488888254e02e75a345c
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)>{$DHTSNMP.TEMP.MAX}'
+              name: 'dhtsnmp: High temperature'
+              event_name: 'dhtsnmp: High temperature on {HOST.NAME} (>{$DHTSNMP.TEMP.MAX} °C)'
+              opdata: 'Value: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Temperature above {$DHTSNMP.TEMP.MAX} °C.'
+              tags:
+                - tag: scope
+                  value: climate
+            - uuid: e06c6c37df7a443ba681c444014ba66f
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)<{$DHTSNMP.TEMP.MIN} and last(/dhtsnmp SNMP/dhtsnmp.temperature)>0'
+              name: 'dhtsnmp: Low temperature'
+              event_name: 'dhtsnmp: Low temperature on {HOST.NAME} (<{$DHTSNMP.TEMP.MIN} °C)'
+              opdata: 'Value: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Temperature below {$DHTSNMP.TEMP.MIN} °C (ignores 0 = no valid reading).'
+              tags:
+                - tag: scope
+                  value: climate
+            - uuid: a7ea8f3749be42e7ba60a7a5b7771634
+              expression: 'nodata(/dhtsnmp SNMP/dhtsnmp.temperature,{$DHTSNMP.NODATA.PERIOD})=1'
+              name: 'dhtsnmp: No SNMP data'
+              event_name: 'dhtsnmp: No SNMP data from {HOST.NAME}'
+              priority: AVERAGE
+              description: 'No temperature samples for {$DHTSNMP.NODATA.PERIOD}.'
+              tags:
+                - tag: scope
+                  value: availability
+            - uuid: 03670962afd74a8c89d70bb1c0c5aaba
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)=0 and last(/dhtsnmp SNMP/dhtsnmp.humidity)=0'
+              name: 'dhtsnmp: Invalid DHT11 reading'
+              event_name: 'dhtsnmp: Invalid DHT11 reading on {HOST.NAME}'
+              priority: INFO
+              description: 'Temperature and humidity are both 0 (sensor not ready or read failed).'
+              tags:
+                - tag: scope
+                  value: sensor
+        - uuid: 9d802c761d924df09ab54b43079a3ac0
+          name: 'Humidity'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.99999.1.2.0]'
+          key: dhtsnmp.humidity
+          delay: 1m
+          history: 90d
+          trends: 365d
+          value_type: FLOAT
+          units: '%'
+          description: 'DHT11 relative humidity percent (integer from device).'
+          tags:
+            - tag: component
+              value: sensor
+            - tag: metric
+              value: humidity
+          triggers:
+            - uuid: 9469b6b7d9624464bd629df80a14915d
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.humidity)>{$DHTSNMP.HUM.MAX}'
+              name: 'dhtsnmp: High humidity'
+              event_name: 'dhtsnmp: High humidity on {HOST.NAME} (>{$DHTSNMP.HUM.MAX} %)'
+              opdata: 'Value: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Humidity above {$DHTSNMP.HUM.MAX} %.'
+              tags:
+                - tag: scope
+                  value: climate
+        - uuid: 30b71e7d35ba498da7c492f4b4a31895
+          name: 'Free heap'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.99999.1.3.0]'
+          key: dhtsnmp.free_heap
+          delay: 5m
+          history: 30d
+          trends: 180d
+          value_type: FLOAT
+          units: B
+          description: 'ESP8266 free heap in bytes.'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: c1cf658a78fc465393d81b7a9ad3937e
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.free_heap)<{$DHTSNMP.HEAP.MIN}'
+              name: 'dhtsnmp: Low free heap'
+              event_name: 'dhtsnmp: Low free heap on {HOST.NAME} (<{$DHTSNMP.HEAP.MIN} B)'
+              opdata: 'Value: {ITEM.LASTVALUE1}'
+              priority: WARNING
+              description: 'Free heap below {$DHTSNMP.HEAP.MIN} bytes.'
+              tags:
+                - tag: scope
+                  value: capacity
+        - uuid: ddcddf5f78464fa8b7b77dc0e099e26c
+          name: 'System description'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.1.0]'
+          key: dhtsnmp.sysDescr
+          delay: 1h
+          history: 7d
+          trends: '0'
+          value_type: CHAR
+          description: 'SNMP sysDescr (dhtsnmp).'
+          tags:
+            - tag: component
+              value: system
+        - uuid: 2853aea6a27e41a7b549905dbe0dd9ce
+          name: 'Uptime'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.3.0]'
+          key: dhtsnmp.sysUpTime
+          delay: 1m
+          history: 30d
+          trends: 180d
+          value_type: FLOAT
+          units: uptime
+          description: 'SNMP sysUpTime (TimeTicks converted by Zabbix).'
+          tags:
+            - tag: component
+              value: system
+      tags:
+        - tag: class
+          value: iot
+        - tag: target
+          value: dhtsnmp
+      macros:
+        - macro: '{$DHTSNMP.TEMP.MAX}'
+          value: '40'
+          description: 'Temperature warning threshold (°C).'
+        - macro: '{$DHTSNMP.TEMP.MIN}'
+          value: '5'
+          description: 'Temperature low warning threshold (°C).'
+        - macro: '{$DHTSNMP.HUM.MAX}'
+          value: '85'
+          description: 'Humidity warning threshold (%).'
+        - macro: '{$DHTSNMP.HEAP.MIN}'
+          value: '20000'
+          description: 'Minimum free heap in bytes.'
+        - macro: '{$DHTSNMP.NODATA.PERIOD}'
+          value: 10m
+          description: 'No-data period before availability trigger.'
+  graphs:
+    - uuid: 6d3f7e9e2ee24d07866dd9d38e86095a
+      name: 'dhtsnmp: Temperature'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      yaxismin: '0'
+      yaxismax: '50'
+      graph_items:
+        - color: E45959
+          item:
+            host: 'dhtsnmp SNMP'
+            key: dhtsnmp.temperature
+    - uuid: 14e46a4b31cf4992b399884b8c5cf30e
+      name: 'dhtsnmp: Humidity'
+      ymin_type_1: FIXED
+      ymax_type_1: FIXED
+      yaxismin: '0'
+      yaxismax: '100'
+      graph_items:
+        - color: 199CDA
+          item:
+            host: 'dhtsnmp SNMP'
+            key: dhtsnmp.humidity
