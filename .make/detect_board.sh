@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$ROOT_DIR/.env"
 
-for port in /dev/ttyUSB0 /dev/ttyUSB1 /dev/ttyUSB2 /dev/ttyACM0; do
+for port in /dev/ttyUSB0 /dev/ttyUSB1 /dev/ttyUSB2 /dev/ttyACM0 /dev/ttyACM1; do
     if [ -e "$port" ]; then
         if [ -f "$ENV_FILE" ]; then
             if grep -q '^UPLOAD_PORT=' "$ENV_FILE"; then
@@ -18,10 +18,12 @@ for port in /dev/ttyUSB0 /dev/ttyUSB1 /dev/ttyUSB2 /dev/ttyACM0; do
                 echo "MONITOR_PORT=$port" >> "$ENV_FILE"
             fi
         else
-            echo "UPLOAD_PORT=$port" > "$ENV_FILE"
-            echo "MONITOR_PORT=$port" >> "$ENV_FILE"
-            echo "MONITOR_SPEED=115200" >> "$ENV_FILE"
-            echo "UPLOAD_SPEED=115200" >> "$ENV_FILE"
+            {
+                echo "UPLOAD_PORT=$port"
+                echo "MONITOR_PORT=$port"
+                echo "MONITOR_SPEED=115200"
+                echo "UPLOAD_SPEED=115200"
+            } > "$ENV_FILE"
         fi
         echo "Detected board at: $port (saved to .env)"
         exit 0
@@ -29,5 +31,5 @@ for port in /dev/ttyUSB0 /dev/ttyUSB1 /dev/ttyUSB2 /dev/ttyACM0; do
 done
 
 echo "No board detected on USB ports."
-echo "Checked: /dev/ttyUSB0, /dev/ttyUSB1, /dev/ttyUSB2, /dev/ttyACM0"
+echo "Checked: /dev/ttyUSB0, /dev/ttyUSB1, /dev/ttyUSB2, /dev/ttyACM0, /dev/ttyACM1"
 exit 1

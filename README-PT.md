@@ -1,17 +1,18 @@
 # dhtsnmp
 
-Agente SNMP de temperatura e humidade DHT11 para placas ESP8266 (ESP-01 e NodeMCU), com OLED SSD1306 opcional no NodeMCU, para Zabbix ou qualquer poller SNMPv2c.
+Agente SNMP de temperatura e umidade DHT11/DHT22 para placas ESP8266 (ESP-01 e NodeMCU), com OLED SSD1306 opcional no NodeMCU, para Zabbix ou qualquer poller SNMPv1/v2c.
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
 ## Destaques
 
 - Um firmware para ESP-01 e NodeMCU (`BOARD=esp01|nodemcuv2`)
-- Temperatura e humidade DHT11 em tempo real via agente SNMPv2c GET leve (UDP 161)
-- OLED SSD1306 opcional no NodeMCU (`ENABLE_OLED=1`) com IP/MAC, temperatura e humidade
-- Leituras periódicas não bloqueantes do DHT em cache; SNMP e OLED servem esses valores
-- WiFi STA com reconexão automática; MAC da estação impresso para liberação no AP
-- OID de free-heap para diagnóstico de memória
+- DHT11 ou DHT22 escolhido em tempo de compilação (`DHT_TYPE=dht11|dht22`)
+- Temperatura e umidade em tempo real via agente SNMPv1/v2c GET/GetNext leve (UDP 161)
+- OLED SSD1306 opcional no NodeMCU (`ENABLE_OLED=1`) com IP/MAC, temperatura e umidade
+- Leituras periódicas não bloqueantes do DHT em cache; invalidadas automaticamente após 3 ciclos consecutivos com falha
+- WiFi STA com reconexão automática não bloqueante; MAC da estação impresso para liberação no AP
+- OIDs de free-heap e status do sensor para diagnóstico de memória e saúde
 
 ## Pré-requisitos
 
@@ -20,25 +21,25 @@ Agente SNMP de temperatura e humidade DHT11 para placas ESP8266 (ESP-01 e NodeMC
 **ESP-01 (flash 1MB)**
 
 - Módulo ESP8266 ESP-01
-- DHT11 com pull-up externo ~4.7kΩ na linha de dados para 3.3V
+- DHT11 ou DHT22 com pull-up externo ~4.7kΩ na linha de dados para 3.3V
 - Adaptador USB-Serial para programação
 
 **NodeMCU / Geekcreit ESP8266 IoT**
 
 - NodeMCU ESP8266 (CH340/CP2102) ou placa Geekcreit IoT
-- Módulo DHT11 (3 pinos, pull-up onboard típico)
+- Módulo DHT11 ou DHT22 (3 pinos, pull-up onboard típico)
 - Opcional: OLED SSD1306 0.96″ 128×64 I2C
 
-### Ligação do circuito
+### Conexão do circuito
 
 **ESP-01**
 
 ```
 ESP01 GPIO2 ─────[4.7kΩ]───── 3.3V
               │
-              └─── DHT11 Data
-DHT11 VCC ──────────────────── 3.3V
-DHT11 GND ──────────────────── GND
+              └─── DHT Data
+DHT VCC ────────────────────── 3.3V
+DHT GND ────────────────────── GND
 ```
 
 **NodeMCU (headers Geekcreit IoT)**
@@ -48,9 +49,9 @@ OLED GND  ──────────────────── GND
 OLED VCC  ──────────────────── 3V3
 OLED SCL  ──────────────────── GPIO14
 OLED SDA  ──────────────────── GPIO2
-DHT11 DAT ──────────────────── GPIO5
-DHT11 VCC ──────────────────── 3V3
-DHT11 GND ──────────────────── GND
+DHT DAT ────────────────────── GPIO5
+DHT VCC ────────────────────── 3V3
+DHT GND ────────────────────── GND
 ```
 
 ### Requisitos de software
@@ -70,6 +71,7 @@ Edite `.env` (WiFi e community SNMP são embutidos no firmware em tempo de compi
 
 ```bash
 BOARD=nodemcuv2
+DHT_TYPE=dht22
 ENABLE_OLED=0
 WIFI_SSID=your_wifi_ssid
 WIFI_PASSWORD=your_wifi_password
@@ -85,9 +87,9 @@ make build
 ### Compilar e gravar
 
 ```bash
-make BOARD=esp01 build                    # ESP-01
-make BOARD=nodemcuv2 build                # NodeMCU sem OLED
-make BOARD=nodemcuv2 ENABLE_OLED=1 flash  # NodeMCU com OLED
+make BOARD=esp01 build                              # ESP-01
+make BOARD=nodemcuv2 DHT_TYPE=dht22 build           # NodeMCU + DHT22
+make BOARD=nodemcuv2 ENABLE_OLED=1 DHT_TYPE=dht22 flash
 make monitor
 ```
 
@@ -95,7 +97,7 @@ O ESP-01 precisa estar em modo de programação no upload. `ENABLE_OLED=1` com `
 
 ### Display OLED (só NodeMCU)
 
-Defina `ENABLE_OLED=1` e recompile. Após o boot o OLED mostra IP (ou MAC se offline), temperatura e humidade. Falhas do sensor mostram uma dica curta de fiação.
+Defina `ENABLE_OLED=1` e recompile. Após o boot o OLED mostra IP (ou MAC se offline), temperatura e umidade. Falhas do sensor mostram uma dica curta de fiação.
 
 ### Saída do monitor serial
 
@@ -103,6 +105,7 @@ Defina `ENABLE_OLED=1` e recompile. Após o boot o OLED mostra IP (ou MAC se off
 === dhtsnmp ===
 Board: NodeMCU
 Build: OLED enabled
+Sensor: DHT22
 DHT pin: GPIO5
 MAC: AA:BB:CC:DD:EE:FF
 Connecting to WiFi...
@@ -121,6 +124,8 @@ make snmp
 snmpget -v2c -c public 192.168.1.100 1.3.6.1.4.1.99999.1.1.0  # °C
 snmpget -v2c -c public 192.168.1.100 1.3.6.1.4.1.99999.1.2.0  # %
 snmpget -v2c -c public 192.168.1.100 1.3.6.1.4.1.99999.1.3.0  # heap
+snmpget -v2c -c public 192.168.1.100 1.3.6.1.4.1.99999.1.4.0  # status (1=válido, 0=inválido)
+snmpwalk -v2c -c public 192.168.1.100 1.3.6.1.4.1.99999
 ```
 
 ### Zabbix
@@ -132,13 +137,13 @@ Importe [zabbix/zbx_dhtsnmp_snmp.yaml](zabbix/zbx_dhtsnmp_snmp.yaml) (**Zabbix 7
 3. Use a mesma community de `SNMP_COMMUNITY` no `.env`
 4. Associe o template **dhtsnmp SNMP**
 
-Keys: `dhtsnmp.temperature`, `dhtsnmp.humidity`, `dhtsnmp.free_heap`, `dhtsnmp.sysDescr`, `dhtsnmp.sysUpTime`.
+Keys: `dhtsnmp.temperature`, `dhtsnmp.humidity`, `dhtsnmp.sensor_status`, `dhtsnmp.free_heap`, `dhtsnmp.sysDescr`, `dhtsnmp.sysUpTime`.
 
 Macros: `{$DHTSNMP.TEMP.MAX}`, `{$DHTSNMP.TEMP.MIN}`, `{$DHTSNMP.HUM.MAX}`, `{$DHTSNMP.HEAP.MIN}`, `{$DHTSNMP.NODATA.PERIOD}`.
 
 Os OIDs são iguais no ESP-01 e no NodeMCU. `sysDescr` é `dhtsnmp`.
 
-**Limites do firmware:** só GET (sem walk / GetNext / traps / SNMPv3).
+**Limites do firmware:** só GET e GetNext (`snmpwalk`) em SNMPv1/v2c (sem SET / traps / SNMPv3).
 
 ## Configuração
 
@@ -150,13 +155,22 @@ Os OIDs são iguais no ESP-01 e no NodeMCU. `sysDescr` é `dhtsnmp`.
 | `nodemcuv2` | `0` | `nodemcuv2` | GPIO5 |
 | `nodemcuv2` | `1` | `nodemcuv2_oled` | GPIO5 |
 
+### Seleção de sensor
+
+| `DHT_TYPE` | Modelo | Faixa temp. (°C) |
+|------------|--------|------------------|
+| `dht11` | DHT11 | 0 … 50 |
+| `dht22` | DHT22 | −40 … 80 |
+
+Defina em `.env` ou na linha de comando do make. O padrão é `dht11`.
+
 ### Segredos em tempo de compilação
 
-Defina em `.env` (ignorado pelo git). Injetados via `.make/pio_env_flags.py`.
+Defina em `.env` (ignorado pelo git). Injetados via `.make/pio_env_flags.py` diretamente a partir dos valores brutos do `.env`.
 
 ### Intervalo de leitura
 
-Padrão 60 s em `src/config.h` (`READING_INTERVAL_MS`).
+Padrão 60 s em `src/config.h` (`READING_INTERVAL_MS`). Após 3 ciclos consecutivos com falha (`DHT_MAX_FAILED_CYCLES`), a leitura em cache é invalidada (`sensor_status = 0`).
 
 ### Porta serial
 
@@ -169,26 +183,27 @@ make detect-port
 
 ```
 src/             # Código do firmware (exigido pelo PlatformIO)
+test/            # Testes unitários nativos (Unity)
 .make/           # Scripts wrapper do PlatformIO
 zabbix/          # Template SNMP do Zabbix
-platformio.ini   # Configuração multi-board
+platformio.ini   # Configuração multi-board e testes nativos
 .env.example     # Modelo de portas, placa e segredos
 ```
 
 ## Desenvolvimento
 
 ```bash
-make build        # Compilar firmware (BOARD / ENABLE_OLED do .env ou CLI)
+make build        # Compilar firmware (BOARD / DHT_TYPE / ENABLE_OLED do .env ou CLI)
 make upload       # Gravar firmware no dispositivo
 make flash        # Compilar e gravar
 make monitor      # Abrir monitor serial
-make detect-port  # Detetar porta USB e gravar em .env
+make detect-port  # Detectar porta USB e gravar em .env
 make snmp         # Consultar OIDs SNMP (precisa DEVICE_IP em .env)
-make test         # Executar testes unitários
+make test         # Executar testes unitários nativos
 make check        # Análise estática
 make quality      # Análise estática e testes
 make deps         # Instalar dependências
-make clean        # Remover artefactos de build
+make clean        # Remover artefatos de build
 make erase        # Apagar flash do dispositivo
 make check-pio    # Verificar se o PlatformIO está instalado
 make install-pio  # Instalar PlatformIO

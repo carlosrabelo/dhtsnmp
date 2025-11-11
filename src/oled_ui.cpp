@@ -70,7 +70,7 @@ void drawStatusBar(bool wifiOk, IPAddress ip) {
 }
 
 void drawHumidityBar(int16_t x, int16_t y, int16_t w, int humidity) {
-    const int16_t h = 5;
+    const int16_t h = 6;
     display.drawRoundRect(x, y, w, h, 2, SSD1306_WHITE);
     int fill = (humidity * (w - 4)) / 100;
     if (fill < 0) {
@@ -80,7 +80,7 @@ void drawHumidityBar(int16_t x, int16_t y, int16_t w, int humidity) {
         fill = w - 4;
     }
     if (fill > 0) {
-        display.fillRoundRect(x + 2, y + 2, fill, h - 4, 1, SSD1306_WHITE);
+        display.fillRect(x + 2, y + 2, fill, h - 4, SSD1306_WHITE);
     }
 }
 
@@ -129,7 +129,7 @@ void drawHumBlock(int humidity) {
     display.setCursor(x + numW + 2, 38);
     display.print('%');
 
-    drawHumidityBar(70, 56, 52, humidity);
+    drawHumidityBar(70, 55, 52, humidity);
 }
 
 void drawSensorPanel(int temperature, int humidity) {
@@ -142,7 +142,7 @@ void drawSensorError() {
     display.drawRoundRect(10, 20, 108, 34, 4, SSD1306_WHITE);
     display.setTextColor(SSD1306_WHITE);
     drawCenteredIn(0, SCREEN_WIDTH, 28, "sensor error", 1);
-    drawCenteredIn(0, SCREEN_WIDTH, 42, "check DHT11", 1);
+    drawCenteredIn(0, SCREEN_WIDTH, 42, "check " DHT_MODEL_NAME, 1);
 }
 
 }  // namespace

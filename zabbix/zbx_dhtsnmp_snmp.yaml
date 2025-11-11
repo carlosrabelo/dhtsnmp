@@ -27,7 +27,7 @@ zabbix_export:
           trends: 365d
           value_type: FLOAT
           units: '°C'
-          description: 'DHT11 temperature in Celsius (integer from device).'
+          description: 'DHT temperature in Celsius (integer from device).'
           tags:
             - tag: component
               value: sensor
@@ -35,22 +35,22 @@ zabbix_export:
               value: temperature
           triggers:
             - uuid: 6b56352a4373488888254e02e75a345c
-              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)>{$DHTSNMP.TEMP.MAX}'
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)>{$DHTSNMP.TEMP.MAX} and last(/dhtsnmp SNMP/dhtsnmp.sensor_status)=1'
               name: 'dhtsnmp: High temperature'
               event_name: 'dhtsnmp: High temperature on {HOST.NAME} (>{$DHTSNMP.TEMP.MAX} °C)'
               opdata: 'Value: {ITEM.LASTVALUE1}'
               priority: WARNING
-              description: 'Temperature above {$DHTSNMP.TEMP.MAX} °C.'
+              description: 'Temperature above {$DHTSNMP.TEMP.MAX} °C while sensor reading is valid.'
               tags:
                 - tag: scope
                   value: climate
             - uuid: e06c6c37df7a443ba681c444014ba66f
-              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)<{$DHTSNMP.TEMP.MIN} and last(/dhtsnmp SNMP/dhtsnmp.temperature)>0'
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)<{$DHTSNMP.TEMP.MIN} and last(/dhtsnmp SNMP/dhtsnmp.sensor_status)=1'
               name: 'dhtsnmp: Low temperature'
               event_name: 'dhtsnmp: Low temperature on {HOST.NAME} (<{$DHTSNMP.TEMP.MIN} °C)'
               opdata: 'Value: {ITEM.LASTVALUE1}'
               priority: WARNING
-              description: 'Temperature below {$DHTSNMP.TEMP.MIN} °C (ignores 0 = no valid reading).'
+              description: 'Temperature below {$DHTSNMP.TEMP.MIN} °C while sensor reading is valid (handles 0 °C and negative DHT22 values).'
               tags:
                 - tag: scope
                   value: climate
@@ -63,15 +63,6 @@ zabbix_export:
               tags:
                 - tag: scope
                   value: availability
-            - uuid: 03670962afd74a8c89d70bb1c0c5aaba
-              expression: 'last(/dhtsnmp SNMP/dhtsnmp.temperature)=0 and last(/dhtsnmp SNMP/dhtsnmp.humidity)=0'
-              name: 'dhtsnmp: Invalid DHT11 reading'
-              event_name: 'dhtsnmp: Invalid DHT11 reading on {HOST.NAME}'
-              priority: INFO
-              description: 'Temperature and humidity are both 0 (sensor not ready or read failed).'
-              tags:
-                - tag: scope
-                  value: sensor
         - uuid: 9d802c761d924df09ab54b43079a3ac0
           name: 'Humidity'
           type: SNMP_AGENT
@@ -82,7 +73,7 @@ zabbix_export:
           trends: 365d
           value_type: FLOAT
           units: '%'
-          description: 'DHT11 relative humidity percent (integer from device).'
+          description: 'DHT relative humidity percent (integer from device).'
           tags:
             - tag: component
               value: sensor
@@ -99,6 +90,31 @@ zabbix_export:
               tags:
                 - tag: scope
                   value: climate
+        - uuid: 4f9b2c1e8a7d43b590e26f1a3c8d5b74
+          name: 'Sensor status'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.99999.1.4.0]'
+          key: dhtsnmp.sensor_status
+          delay: 1m
+          history: 30d
+          trends: 180d
+          value_type: UNSIGNED
+          description: 'DHT sensor validity flag (1 = valid reading, 0 = not ready or failed).'
+          tags:
+            - tag: component
+              value: sensor
+            - tag: metric
+              value: status
+          triggers:
+            - uuid: 03670962afd74a8c89d70bb1c0c5aaba
+              expression: 'last(/dhtsnmp SNMP/dhtsnmp.sensor_status)=0'
+              name: 'dhtsnmp: Invalid DHT reading'
+              event_name: 'dhtsnmp: Invalid DHT reading on {HOST.NAME}'
+              priority: INFO
+              description: 'Sensor status is 0 (sensor not ready or consecutive read failures).'
+              tags:
+                - tag: scope
+                  value: sensor
         - uuid: 30b71e7d35ba498da7c492f4b4a31895
           name: 'Free heap'
           type: SNMP_AGENT
@@ -147,7 +163,11 @@ zabbix_export:
           trends: 180d
           value_type: FLOAT
           units: uptime
-          description: 'SNMP sysUpTime (TimeTicks converted by Zabbix).'
+          description: 'SNMP sysUpTime (TimeTicks converted to seconds).'
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
           tags:
             - tag: component
               value: system
@@ -175,10 +195,8 @@ zabbix_export:
   graphs:
     - uuid: 6d3f7e9e2ee24d07866dd9d38e86095a
       name: 'dhtsnmp: Temperature'
-      ymin_type_1: FIXED
-      ymax_type_1: FIXED
-      yaxismin: '0'
-      yaxismax: '50'
+      ymin_type_1: CALCULATED
+      ymax_type_1: CALCULATED
       graph_items:
         - color: E45959
           item:
